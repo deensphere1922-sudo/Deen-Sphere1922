@@ -113,11 +113,14 @@ async function sendUserNotification(userId, payload, notificationKey) {
   for (const row of subscriptions) {
     if(pref && row.notif?.[pref] !== true) continue;
     try {
-      await webpush.sendNotification(
-        row.subscription,
-        JSON.stringify(finalPayload),
-        { TTL: 3600 }
-      );
+     await webpush.sendNotification(
+  row.subscription,
+  JSON.stringify(finalPayload),
+  {
+    TTL: payload.kind === 'time' ? 120 : 3600,
+    urgency: payload.kind === 'time' ? 'high' : 'normal'
+  }
+);
     delivered = true;
 
 console.log('PUSH SUCCESS:',
@@ -212,8 +215,7 @@ export default async function handler(req, res) {
 
     if (!profiles || profiles.length === 0) return res.status(200).send('No user settings found.');
 
-    let sentCount = 0;
-    if (now.getUTCMinutes()%15===0) sentCount += await handleNews(profiles);
+ let sentCount = 0;
 
     for (const profile of profiles) {
       try {
@@ -313,8 +315,12 @@ export default async function handler(req, res) {
       } catch (profileError) { console.warn("Notification profile failed",profileError.message); }
     }
 
-    if (sentCount > 0) return res.status(200).send(`Sent ${sentCount} notifications.`);
-    return res.status(200).send('No notifications to send right now.');
+  if (now.getUTCMinutes() % 15 === 0) {
+  sentCount += await handleNews(profiles);
+}
+
+if (sentCount > 0) return res.status(200).send(`Sent ${sentCount} notifications.`);
+return res.status(200).send('No notifications to send right now.');
   } catch (error) {
     console.error('Cron failed',error); return res.status(500).send('Notification scheduler failed');
   }
