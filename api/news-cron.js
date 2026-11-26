@@ -113,19 +113,21 @@ async function sendUserNotification(userId, payload, notificationKey) {
   for (const row of subscriptions) {
     if(pref && row.notif?.[pref] !== true) continue;
     try {
-     await webpush.sendNotification(
+  await webpush.sendNotification(
   row.subscription,
   JSON.stringify(finalPayload),
   {
     TTL: payload.kind === 'time' ? 120 : 3600,
-    urgency: payload.kind === 'time' ? 'high' : 'normal'
+    urgency: 'high'
   }
 );
     delivered = true;
 
-console.log('PUSH SUCCESS:',
-  new URL(row.subscription.endpoint).hostname
-);
+console.log('PUSH SUCCESS:', {
+  notification: notificationKey,
+  sentAt: new Date().toISOString(),
+  endpoint: new URL(row.subscription.endpoint).hostname
+});
 
 } catch (error) {
 
@@ -184,8 +186,14 @@ async function handleNews(profiles) {
       for (const s of subs) {
         if(s.notif?.news !== true) continue;
         try {
-          await webpush.sendNotification(s.subscription, JSON.stringify(payload), { TTL: 3600 });
-          delivered = true;
+await webpush.sendNotification(
+  s.subscription,
+  JSON.stringify(payload),
+  {
+    TTL: 3600,
+    urgency: 'high'
+  }
+);          delivered = true;
         } catch (e) {
           if (e.statusCode === 410 || e.statusCode === 404) {
             await s.ref.delete();
